@@ -10,6 +10,41 @@ dataset.
 sudo apt update && sudo apt install nfs-common podman git
 ```
 
+## NFS Export (nas2)
+
+The container runs as the image's non-root user, uid 65532, which owns
+nothing on the NAS. The export on nas2 maps every request to uid and gid
+1000, which own the dataset, so DockIt reads and writes it as 1000. The
+export needs both:
+
+- `all_squash`: treat every client user, root included, as the anonymous user.
+- `anonuid=1000,anongid=1000`: make the anonymous user 1000 instead of the
+  default `nobody` (65534).
+
+For example, in `/etc/exports` on nas2:
+```
+/nfs/dockit  ubu.lan(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=1000)
+```
+
+Apply the change and check it on nas2. `exportfs -v` should show
+`all_squash` and `anonuid=1000,anongid=1000` for `/nfs/dockit`:
+```
+sudo exportfs -ra
+sudo exportfs -v
+```
+
+Then restart DockIt on its host:
+```
+sudo systemctl restart dockit.service
+```
+
+nas2's web UI can't set `anonuid` or `anongid`, so edit `/etc/exports` by
+hand. Updating the NAS rewrites `/etc/exports` and puts the mapping back to
+`anonuid=501`, after which DockIt reads and writes the share as the wrong
+user. Saving NFS settings in the UI may do the same. After either, check
+`exportfs -v` on nas2 and redo the edit above. If DockIt can't write its
+dataset after a restart, check that first.
+
 ## Building
 
 Check out github.com/pdutton/DockIt and build the container
